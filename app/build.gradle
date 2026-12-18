@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.application'
+}
+
+def voiceAssets = layout.buildDirectory.dir('voice/assets')
+def voiceRuntime = layout.buildDirectory.file('voice/sherpa-onnx.aar')
+def voiceScript = rootProject.layout.projectDirectory.file('tools/prepare_voice.py')
+def voiceLock = rootProject.layout.projectDirectory.file('tools/voice-dependencies.json')
+def python = providers.environmentVariable('PYTHON').orElse(
+        System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') ? 'python' : 'python3')
+
+def prepareVoice = tasks.register('prepareVoice', Exec) {
+    group = 'build setup'
+    description = 'Downloads and verifies the pinned offline speech model and Android runtime.'
+    inputs.files(voiceScript, voiceLock)
+    outputs.dir(voiceAssets)
+    outputs.file(voiceRuntime)
+    commandLine(python.get(), voiceScript.asFile,
+            '--assets', voiceAssets.get().asFile, '--runtime', voiceRuntime.get().asFile)
+}
+
+android {
+    namespace 'dev.codex.padremote'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'dev.codex.padremote'
+        minSdk 30
+        targetSdk 35
+        versionCode 15
+        versionName '1.10.2'
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    sourceSets {
+        main.assets.srcDir(voiceAssets)
+    }
+
+    androidResources {
+        noCompress += 'onnx'
+    }
+
+    packaging {
+        jniLibs {
+            excludes += ['**/libsherpa-onnx-c-api.so', '**/libsherpa-onnx-cxx-api.so']
+        }
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn prepareVoice
+}
+
+dependencies {
+    implementation files(voiceRuntime).builtBy(prepareVoice)
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.10'
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+    compileOnly 'androidx.annotation:annotation-jvm:1.9.1'
+    testImplementation 'junit:junit:4.13.2'
+}

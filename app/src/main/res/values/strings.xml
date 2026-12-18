@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">平板遥控</string>
+    <string name="accessibility_name">Chromecast 遥控映射</string>
+    <string name="media_access_name">平板遥控媒体控制</string>
+</resources>

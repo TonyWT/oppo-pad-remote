@@ -1,0 +1,86 @@
+# OPPO 平板遥控
+
+[![Android CI](https://github.com/TonyWT/oppo-pad-remote/actions/workflows/ci.yml/badge.svg)](https://github.com/TonyWT/oppo-pad-remote/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+用 Chromecast with Google TV 蓝牙语音遥控器控制 OPPO Pad 5 Pro。方向键可以滚动内容、调亮度和控制播放，快捷键可以打开应用。**按住遥控器上的黑键说话，松开后由平板上的 SenseVoice 离线识别，文字填入原来的输入框。需要提交时，再按一下中间确认键。**
+
+已在 **OPPO Pad 5 Pro（OPD2511，ColorOS 17 / Android 17）** 和 Chromecast Voice Remote（蓝牙 HID `18D1:9450`）上实机验证。其他 OPPO、OnePlus 平板，以及外观相似的第三方遥控器，仍需分别验证。
+
+## 快速开始
+
+### 1. 构建和安装
+
+准备 JDK 17、Python 3.10 或更新版本、Android SDK Platform 35、Build Tools 35.0.0 和 Platform Tools。将 `ANDROID_HOME` 指向 Android SDK，确保 `adb` 和 `python3` 在命令路径中。Android Studio 创建的 `local.properties` 也可以提供 SDK 路径。
+
+```bash
+git clone https://github.com/TonyWT/oppo-pad-remote.git
+cd oppo-pad-remote
+./gradlew :app:assembleDebug
+adb devices
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Windows PowerShell 使用 `.\gradlew.bat :app:assembleDebug`。如果 Python 的命令名不同，可以用环境变量 `PYTHON` 指定解释器。首次构建会下载固定版本的 sherpa-onnx 和 SenseVoice INT8 模型，并校验 SHA-256。模型随 APK 安装，安装包约 260 MB。 [构建依赖锁定文件](tools/voice-dependencies.json)
+
+如果平板上已有用另一把密钥签名的版本，Android 会拒绝覆盖安装。继续使用原签名即可保留应用授权和设置。无线 ADB 的配对与连接见 [Android 官方 ADB 文档](https://developer.android.com/tools/adb#wireless)。
+
+### 2. 配对遥控器并授权
+
+1. 在平板蓝牙设置中配对遥控器。打开「平板遥控」，通过「管理遥控映射权限」启用「Chromecast 遥控映射」。
+2. 需要长按调亮度时，允许「平板遥控」修改系统设置。需要播放、暂停或快进时，启用「平板遥控媒体控制」的通知使用权。
+3. 需要黑键听写时，安装并启动 [Shizuku](https://github.com/RikkaApps/Shizuku/releases)，使用无线调试或 ADB 模式。回到「平板遥控」点「授权黑键听写（Shizuku）」。 [Shizuku 启动手册](https://shizuku.rikka.app/guide/setup/)
+4. 在本应用的「测试黑键自动聚焦」页面试说一句。输入框开始时没有焦点，按住黑键说话，松开后应出现文字。「打开听写测试」里也有一个带发送动作的本地输入框，可安全测试确认键。
+
+**ColorOS 上 Shizuku 提示权限受限时**，先查找开发者选项里的「禁用系统优化」。部分系统版本只在英文界面显示为 `Disable system optimization`。测试机开启后可以把系统语言切回中文。这个开关是系统级设置，测试机恢复该开关后，重启 Shizuku 未能重新建立语音通道。平板重启后需要重新启动 Shizuku。 [Shizuku 的 ColorOS 说明](https://shizuku.rikka.app/guide/setup/#coloros-oppo-oneplus) · [英文开关的社区记录](https://github.com/RikkaApps/Shizuku/issues/2149)
+
+## 默认键位
+
+| 遥控器按键 | 单击 | 长按或双击 |
+| --- | --- | --- |
+| ↑ / ↓ | 分别向下 / 向上滑动 | 长按调亮 / 调暗 |
+| ← / → | 当前前台媒体快退 / 快进约 10 秒 | 长按上一集 / 下一集，取决于播放器 |
+| 中间确认 | 提交当前输入，或播放 / 暂停前台媒体 | 长按回车或换行；双击切换指针 |
+| Home | 返回桌面 | 双击打开 ColorOS 全局搜索 |
+| 返回 | 返回 | 长按也执行返回 |
+| YouTube | 微信 | 长按抖音 |
+| Netflix | 小红书 | 长按哔哩哔哩 |
+| 右下角输入源 | VidHub | 长按最近任务 |
+| 黑色语音键 | — | 按住收音，松手识别并填字 |
+
+- **聊天与搜索**。微信和 Android 版 ChatGPT 在识别出当前输入栏的发送控件后，单击确认提交，长按换行。其他应用使用明确声明的发送或搜索动作。需要点自定义控件时，双击确认进入指针模式，用方向键移动，再按确认点击。
+- **全局搜索**。Home 双击打开搜索。结果中存在明确匹配的已安装应用时，单击确认打开它，例如「微信」或「VidHub」。
+- **媒体播放**。播放控制只发给前台应用的媒体会话。B 站横屏详情页的上下滑动在简介和评论区域执行，避开播放器的音量手势。
+- **按住听写**。优先使用已有焦点；前台存在唯一可用的输入框时可以自动聚焦。结果填回原框，保留句中标点并去掉多余的末尾句号。换了输入框时会取消填入。
+
+## 兼容性与隐私
+
+| 项目 | 当前范围 |
+| --- | --- |
+| Android 安装要求 | Android 11（API 30）及以上，`arm64-v8a` |
+| 黑键听写 | Android 13（API 33）及以上，需要能使用语音通道的遥控器、Shizuku 和可访问的输入框 |
+| 实机验证 | Android 17 / ColorOS 17，OPD2511；基础键位、指针、黑键收音与回填、微信和 ChatGPT 提交 |
+| 启用的系统能力 | 无障碍读取前台编辑控件及执行动作，Shizuku 连接遥控器语音通道与确认键 |
+| 录音处理 | 音频在平板内存中解码和离线识别。应用没有联网或平板麦克风权限，录音不写文件 |
+
+界面适配依赖应用暴露的控件和语义。微信、ChatGPT、B 站或 ColorOS 更新后，可以先用本地测试页确认基础操作，再核对对应应用的控件结构。
+
+## 开发和排查
+
+- [工程结构、协议链路、实机验收与故障排查](docs/DEVELOPMENT.md)
+- [给协作者和 Agent 的工程入口](AGENTS.md)
+- [许可证和第三方依赖](THIRD_PARTY_NOTICES.md)
+
+```bash
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+欢迎提交 Issue。描述机型、Android / ColorOS 版本、遥控器型号、应用版本、触发按键以及预期和实际结果即可。日志可用 `adb logcat -s PadRemote PadRemoteVoice` 筛选。请裁掉设备地址、聊天内容、录音、ADB 配对信息和签名材料。
+
+## 致谢
+
+感谢 [HZDavy/MoteDeck](https://github.com/HZDavy/MoteDeck/) 在 Windows 上实现的遥控器按键映射、按住听写和输入框焦点操作。本项目借鉴了「按键控制与语音输入分开」的交互，以及 README 的功能、上手、兼容性和开发文档组织方式。本仓库的 Android 实现独立开发。
+
+感谢 [Shizuku](https://github.com/RikkaApps/Shizuku)、[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 和 [SenseVoice](https://github.com/QwenAudio/SenseVoice) 提供设备服务和离线识别能力。
+
+项目原创代码按 [MIT](LICENSE) 发布。第三方运行库、模型和工具遵循各自的条款。这是个人项目，与 OPPO、Google、腾讯或 OpenAI 无隶属关系。
