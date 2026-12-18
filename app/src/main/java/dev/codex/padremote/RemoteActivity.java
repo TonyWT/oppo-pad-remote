@@ -51,7 +51,7 @@ public final class RemoteActivity extends Activity {
             "输入源    打开 VidHub / 最近任务"
         }) text(row, 16, TEXT);
         text("长按调亮度会切换到手动亮度。", 15, 0xffc0cacf);
-        text("黑色语音键  按住用遥控器收音，松开后离线识别并填入当前输入框。", 15, TEXT);
+        text("黑色语音键  单击唤起小布（支持的 ColorOS 设备）。按住用遥控器收音，松开后离线填字。", 15, TEXT);
         button("授权黑键听写（Shizuku）", view -> authorizeVoice());
         if (Build.VERSION.SDK_INT >= 33) Shizuku.addRequestPermissionResultListener(voicePermission);
         button("管理遥控映射权限", view -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
@@ -75,7 +75,7 @@ public final class RemoteActivity extends Activity {
             } else if (Shizuku.getUid() != 2000) {
                 notice("请使用 Shizuku 的无线调试或 ADB 启动方式");
             } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                notice("已授权。打开输入框后，按住黑键说话");
+                notice("已授权。单击黑键唤起小布，按住黑键听写");
             } else if (Shizuku.shouldShowRequestPermissionRationale()) {
                 notice("请在 Shizuku 的应用管理中允许平板遥控");
             } else {

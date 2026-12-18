@@ -22,6 +22,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.Parcel;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.util.Log;
 import java.util.NoSuchElementException;
 import java.util.UUID;
@@ -37,7 +38,9 @@ public final class AtvvLink extends Binder {
     private static final int DESTROY = 16777115;
     static final int START = 1, AUDIO = 2, SYNC = 3, STOP = 4, LOST = 5, READY = 6, CANCELLED = 7;
     static final int CENTER_STATUS = 8, CENTER_KEY = 9;
+    static final int TAP = 10, HOLD = 11;
     static final int MAX_SECONDS = 60;
+    private static final long HOLD_MS = 350;
     private static final int RETRY_MS = 10000;
     private static final UUID SERVICE = uuid(1), TX = uuid(2), VOICE = uuid(3), CONTROL = uuid(4);
     private static final UUID CCC = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
@@ -48,6 +51,7 @@ public final class AtvvLink extends Binder {
     private final Runnable discover = this::discover;
     private final Runnable endLimit = () -> finish(true, false);
     private final Runnable extend = this::extendCapture;
+    private final Runnable hold = this::beginHold;
     private final DeathRecipient recipient = () -> handler.post(this::exit);
     private Messenger client;
     private RemoteCenterInput centerInput;
@@ -59,6 +63,8 @@ public final class AtvvLink extends Binder {
     private boolean ready;
     private int stream = -1;
     private int packets;
+    private long startedAt;
+    private boolean held;
 
     public AtvvLink(Context context) {
         this.context = context;
@@ -235,9 +241,12 @@ public final class AtvvLink extends Binder {
             if (stream >= 0) finish(false, false);
             stream = data[3] & 255;
             packets = 0;
+            startedAt = SystemClock.uptimeMillis();
+            held = false;
+            send(START, data[2] == 2 ? 16000 : 8000, null);
+            handler.postAtTime(hold, startedAt + HOLD_MS);
             handler.postDelayed(endLimit, MAX_SECONDS * 1000L);
             handler.postDelayed(extend, 8000);
-            send(START, data[2] == 2 ? 16000 : 8000, null);
         } else if (stream >= 0 && opcode == 0) {
             finish(false, data.length >= 2 && data[1] == 2);
         } else if (stream >= 0 && opcode == 10) {
@@ -251,14 +260,25 @@ public final class AtvvLink extends Binder {
         handler.postDelayed(extend, 8000);
     }
 
+    private void beginHold() {
+        if (stream < 0 || held) return;
+        held = true;
+        send(HOLD, 0, null);
+    }
+
     private void finish(boolean closeMic, boolean released) {
         if (stream < 0) return;
+        long duration = SystemClock.uptimeMillis() - startedAt;
+        if (released && duration >= HOLD_MS) beginHold();
         if (closeMic) write((byte) 0x0d, (byte) stream);
         stream = -1;
-        Log.i(TAG, "ATVV stopped, packets=" + packets);
+        Log.i(TAG, "ATVV stopped, released=" + released + " durationMs=" + duration
+                + " held=" + held + " packets=" + packets);
+        handler.removeCallbacks(hold);
         handler.removeCallbacks(endLimit);
         handler.removeCallbacks(extend);
-        send(released ? STOP : CANCELLED, 0, null);
+        if (!released) send(CANCELLED, 0, null);
+        else send(held ? STOP : TAP, 0, null);
     }
 
     private void send(int event, int arg, byte[] audioData) {
@@ -289,6 +309,7 @@ public final class AtvvLink extends Binder {
         handler.removeCallbacks(reconnect);
         handler.removeCallbacks(connectionTimeout);
         handler.removeCallbacks(discover);
+        handler.removeCallbacks(hold);
         handler.removeCallbacks(endLimit);
         handler.removeCallbacks(extend);
         if (gatt != null) gatt.close();

@@ -3,7 +3,9 @@ package dev.codex.padremote;
 import android.accessibilityservice.InputMethod;
 import android.annotation.TargetApi;
 import android.app.KeyguardManager;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.os.Handler;
@@ -12,6 +14,7 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
 import android.os.Parcel;
+import android.os.PowerManager;
 import android.os.RemoteException;
 import android.provider.Settings;
 import android.util.Log;
@@ -28,13 +31,14 @@ import rikka.shizuku.Shizuku;
 @TargetApi(33)
 final class RemoteVoice implements AutoCloseable {
     private static final String TAG = AtvvLink.TAG;
+    private static final String BREENO_PACKAGE = "com.heytap.speechassist";
     private final RemoteService service;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Messenger receiver = new Messenger(new Handler(Looper.getMainLooper(), this::receive));
     private final Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(
             new ComponentName("dev.codex.padremote", AtvvLink.class.getName()))
-            .processNameSuffix("remote_voice").daemon(false).version(4);
+            .processNameSuffix("remote_voice").daemon(false).version(5);
     private final Shizuku.OnBinderReceivedListener binderReceived = () -> main.post(this::bind);
     private final Shizuku.OnBinderDeadListener binderLost = () -> main.post(this::disconnect);
     private final Shizuku.OnRequestPermissionResultListener permissionResult = (id, result) -> {
@@ -66,6 +70,7 @@ final class RemoteVoice implements AutoCloseable {
     };
     private boolean binding;
     private boolean closed;
+    private boolean pressed;
     private boolean capturing;
     private boolean transcribing;
     private IBinder transport;
@@ -120,6 +125,12 @@ final class RemoteVoice implements AutoCloseable {
             case AtvvLink.START:
                 begin(message.arg1);
                 break;
+            case AtvvLink.HOLD:
+                beginDictation();
+                break;
+            case AtvvLink.TAP:
+                openAssistant();
+                break;
             case AtvvLink.AUDIO:
             case AtvvLink.SYNC:
                 if (audio != null) {
@@ -152,18 +163,45 @@ final class RemoteVoice implements AutoCloseable {
     }
 
     private void begin(int rate) {
-        if (capturing || transcribing || (rate != 8000 && rate != 16000)) return;
-        if (locked()) return;
+        if (pressed || transcribing || (rate != 8000 && rate != 16000) || locked()) return;
+        pressed = true;
+        // Keep the first audio frames without moving focus during a possible tap.
         target = findTarget();
-        if (target == null) {
+        if (target != null) audio = new AtvvAudio(rate);
+    }
+
+    private void beginDictation() {
+        if (!pressed || capturing) return;
+        AccessibilityNodeInfo current = target == null || locked() ? null : findTarget();
+        boolean sameEditor = target != null && target.equals(current);
+        boolean focused = sameEditor && (current.isFocused()
+                || current.performAction(AccessibilityNodeInfo.ACTION_FOCUS));
+        if (current != null) current.recycle();
+        if (!focused) {
             notifyUser("请先选择要听写的输入框");
             Log.i(TAG, "no unambiguous editor");
+            cancel();
             return;
         }
-        audio = new AtvvAudio(rate);
         capturing = true;
         notifyUser("遥控器正在收音，松开黑键结束");
         Log.i(TAG, "remote microphone recording with editor target");
+    }
+
+    private void openAssistant() {
+        if (!pressed || capturing) return;
+        cancel();
+        PowerManager power = service.getSystemService(PowerManager.class);
+        if (locked() || power == null || !power.isInteractive()) return;
+        Intent assist = new Intent(Intent.ACTION_ASSIST).setPackage(BREENO_PACKAGE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            service.startActivity(assist);
+            Log.i(TAG, "black-key tap requested Breeno");
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            Log.i(TAG, "Breeno assistant unavailable", unavailable);
+            notifyUser("当前设备无法唤起小布助手");
+        }
     }
 
     private AccessibilityNodeInfo findTarget() {
@@ -177,11 +215,7 @@ final class RemoteVoice implements AutoCloseable {
                 focused.recycle();
                 if (password) return null;
             }
-            AccessibilityNodeInfo candidate = singleEditor(root);
-            if (candidate == null) return null;
-            if (candidate.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) return candidate;
-            candidate.recycle();
-            return null;
+            return singleEditor(root);
         } finally {
             root.recycle();
         }
@@ -354,6 +388,7 @@ final class RemoteVoice implements AutoCloseable {
     }
 
     void cancel() {
+        pressed = false;
         capturing = false;
         audio = null;
         if (target != null) target.recycle();
