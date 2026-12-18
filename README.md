@@ -7,9 +7,18 @@
 
 已在 **OPPO Pad 5 Pro（OPD2511，ColorOS 17 / Android 17）** 和 Chromecast Voice Remote（蓝牙 HID `18D1:9450`）上实机验证。其他 OPPO、OnePlus 平板，以及外观相似的第三方遥控器，仍需分别验证。
 
+**[下载 APK（Android ARM64）](https://github.com/TonyWT/oppo-pad-remote/releases/latest/download/oppo-pad-remote-arm64.apk)** · [版本说明与 SHA-256](https://github.com/TonyWT/oppo-pad-remote/releases/latest)
+
 ## 快速开始
 
-### 1. 构建和安装
+### 1. 下载并安装 APK
+
+在平板上下载 APK 后打开文件。系统如果询问是否允许当前浏览器或文件管理器安装应用，可为这次安装开启权限。安装完成后打开「平板遥控」，继续下一步。安装包自带离线听写模型，约 260 MB。
+
+GitHub 发布版使用专用签名。如果已经装过不同签名的 APK，Android 会拒绝覆盖。换装发布版需要先卸载旧版，并重新启用无障碍和 Shizuku 等授权。
+
+<details>
+<summary>从源码构建</summary>
 
 准备 JDK 17、Python 3.10 或更新版本、Android SDK Platform 35、Build Tools 35.0.0 和 Platform Tools。将 `ANDROID_HOME` 指向 Android SDK，确保 `adb` 和 `python3` 在命令路径中。Android Studio 创建的 `local.properties` 也可以提供 SDK 路径。
 
@@ -21,9 +30,11 @@ adb devices
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Windows PowerShell 使用 `.\gradlew.bat :app:assembleDebug`。如果 Python 的命令名不同，可以用环境变量 `PYTHON` 指定解释器。首次构建会下载固定版本的 sherpa-onnx 和 SenseVoice INT8 模型，并校验 SHA-256。模型随 APK 安装，安装包约 260 MB。 [构建依赖锁定文件](tools/voice-dependencies.json)
+Windows PowerShell 使用 `.\gradlew.bat :app:assembleDebug`。如果 Python 的命令名不同，可以用环境变量 `PYTHON` 指定解释器。首次构建会下载固定版本的 sherpa-onnx 和 SenseVoice INT8 模型，并校验 SHA-256。 [构建依赖锁定文件](tools/voice-dependencies.json)
 
-如果平板上已有用另一把密钥签名的版本，Android 会拒绝覆盖安装。继续使用原签名即可保留应用授权和设置。无线 ADB 的配对与连接见 [Android 官方 ADB 文档](https://developer.android.com/tools/adb#wireless)。
+无线 ADB 的配对与连接见 [Android 官方 ADB 文档](https://developer.android.com/tools/adb#wireless)。
+
+</details>
 
 ### 2. 配对遥控器并授权
 
@@ -31,6 +42,8 @@ Windows PowerShell 使用 `.\gradlew.bat :app:assembleDebug`。如果 Python 的
 2. 需要长按调亮度时，允许「平板遥控」修改系统设置。需要播放、暂停或快进时，启用「平板遥控媒体控制」的通知使用权。
 3. 需要黑键听写时，安装并启动 [Shizuku](https://github.com/RikkaApps/Shizuku/releases)，使用无线调试或 ADB 模式。回到「平板遥控」点「授权黑键听写（Shizuku）」。 [Shizuku 启动手册](https://shizuku.rikka.app/guide/setup/)
 4. 在本应用的「测试黑键自动聚焦」页面试说一句。输入框开始时没有焦点，按住黑键说话，松开后应出现文字。「打开听写测试」里也有一个带发送动作的本地输入框，可安全测试确认键。
+
+如果侧载后系统提示无障碍权限属于「受限设置」，请在「平板遥控」的应用信息页打开右上角菜单，选择「允许受限设置」，再回到无障碍设置启用遥控映射。 [Android 受限设置说明](https://support.google.com/android/answer/12623953?hl=zh-Hans)
 
 **ColorOS 上 Shizuku 提示权限受限时**，先查找开发者选项里的「禁用系统优化」。部分系统版本只在英文界面显示为 `Disable system optimization`。测试机开启后可以把系统语言切回中文。这个开关是系统级设置，测试机恢复该开关后，重启 Shizuku 未能重新建立语音通道。平板重启后需要重新启动 Shizuku。 [Shizuku 的 ColorOS 说明](https://shizuku.rikka.app/guide/setup/#coloros-oppo-oneplus) · [英文开关的社区记录](https://github.com/RikkaApps/Shizuku/issues/2149)
 
