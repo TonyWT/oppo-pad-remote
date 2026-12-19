@@ -90,11 +90,13 @@ final class MediaControls {
     }
 
     private boolean controlVisiblePlayer(String visibleApp, int key) {
-        if (!DOUYIN.equals(visibleApp) && !SHORT_DRAMA.equals(visibleApp)) return false;
+        if (!DOUYIN.equals(visibleApp) && !SHORT_DRAMA.equals(visibleApp)
+                && !XhsVideoControls.PACKAGE.equals(visibleApp)) return false;
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) return false;
         try {
             if (!TextUtils.equals(visibleApp, root.getPackageName())) return false;
+            if (XhsVideoControls.PACKAGE.equals(visibleApp)) return XhsVideoControls.control(service, root, key);
             return DOUYIN.equals(visibleApp) ? douyinControl(root, key) : shortDramaControl(root, key);
         } finally {
             root.recycle();

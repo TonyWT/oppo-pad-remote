@@ -42,6 +42,7 @@ flowchart LR
 - ATVV 正常释放且时长低于 350 毫秒时，应用丢弃暂存帧，并在设备解锁时向小布发送包限定的 `ACTION_ASSIST`。达到长按阈值后才聚焦起始页面的输入框。录音中断或蓝牙断开时取消当次操作。
 - 听写开始时捕获输入目标，识别结束后核对输入仍在原框，才用 Android 的输入连接提交文本。发送是单独的确认键动作。通用输入框使用明确的发送或搜索动作，聊天应用用同一输入栏里可验证的控件。
 - 搜索确认检查当前 ColorOS 全局搜索窗口、前台可见的本机结果，以及确实安装且可启动的应用。媒体优先操作前台应用拥有的会话。无会话时，抖音视频流和悟空浏览器打开的全屏短剧可通过各自可见的播放器与进度条执行操作。短剧页面通过当前滑块和轨道的实际位置计算拖动，播放器控件更新后需要重新做实机验收。
+- 小红书视频详情页从 1.10.7 起识别可见的 `VideoSeekBar` 和其上一级的播放时间描述。确认键点按视频区域，左右键根据当前时间和总时长拖动进度条，步长约 10 秒。
 
 Android 的 [AccessibilityInputConnection](https://developer.android.com/reference/android/accessibilityservice/InputMethod.AccessibilityInputConnection) 提供文本提交和编辑动作。Shizuku 的 [UserService 文档](https://github.com/RikkaApps/Shizuku-API#user-service) 说明了应用进程与获得授权的设备侧进程之间的边界。
 
