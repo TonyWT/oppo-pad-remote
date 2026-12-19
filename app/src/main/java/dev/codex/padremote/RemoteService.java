@@ -531,7 +531,7 @@ public final class RemoteService extends AccessibilityService {
         gesture(path, duration, "cursor tap " + (int) x + "," + (int) y);
     }
 
-    private void gesture(Path path, int duration, String label) {
+    boolean gesture(Path path, int duration, String label) {
         GestureDescription gesture = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, duration)).build();
         boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
@@ -544,6 +544,7 @@ public final class RemoteService extends AccessibilityService {
             }
         }, handler);
         if (!accepted) Log.w(TAG, label + " rejected");
+        return accepted;
     }
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
