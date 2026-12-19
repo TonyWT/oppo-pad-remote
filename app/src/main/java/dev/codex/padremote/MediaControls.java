@@ -14,16 +14,23 @@ import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.List;
 
-/** Routes playback commands only to a session owned by the visible app. */
+/** Routes playback commands to the visible app's session or verified video controls. */
 final class MediaControls {
     private static final String TAG = RemoteService.TAG;
     private static final String DOUYIN = "com.ss.android.ugc.aweme";
     private static final String DOUYIN_PLAY_CONTROL = DOUYIN + ":id/idl";
     private static final String DOUYIN_VIDEO = DOUYIN + ":id/d4a";
     private static final String DOUYIN_SEEK_BAR = DOUYIN + ":id/qfj";
+    private static final String SHORT_DRAMA = "com.cat.readall";
+    private static final String SHORT_DRAMA_PLAYER_MARKER = SHORT_DRAMA + ":id/seek_bar_bottom_tracker";
+    private static final String SHORT_DRAMA_VIDEO = SHORT_DRAMA + ":id/a89";
+    private static final String SHORT_DRAMA_TRACK = SHORT_DRAMA + ":id/gfd";
+    private static final String SHORT_DRAMA_THUMB = SHORT_DRAMA + ":id/dmf";
+    private static final float SHORT_DRAMA_SEEK_FRACTION = 0.05f;
     private final RemoteService service;
 
     MediaControls(RemoteService service) {
@@ -78,49 +85,82 @@ final class MediaControls {
             Log.i(TAG, "media button " + fallback + " " + selected.getPackageName());
             return;
         }
-        if (DOUYIN.equals(visibleApp) && (key == CENTER || !held) && douyinControl(key)) return;
+        if ((key == CENTER || !held) && controlVisiblePlayer(visibleApp, key)) return;
         Log.i(TAG, "no foreground media session");
     }
 
-    private boolean douyinControl(int key) {
+    private boolean controlVisiblePlayer(String visibleApp, int key) {
+        if (!DOUYIN.equals(visibleApp) && !SHORT_DRAMA.equals(visibleApp)) return false;
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
         if (root == null) return false;
         try {
-            if (!TextUtils.equals(DOUYIN, root.getPackageName())) return false;
-            AccessibilityNodeInfo play = uniqueVisibleView(root, DOUYIN_PLAY_CONTROL);
-            if (play == null) return false;
-            CharSequence label = play.getContentDescription();
-            boolean hasPlayer = play.isClickable() && (TextUtils.equals("播放视频，按钮", label)
-                    || TextUtils.equals("暂停视频，按钮", label));
-            play.recycle();
-            if (!hasPlayer) return false;
-
-            boolean toggle = key == CENTER;
-            AccessibilityNodeInfo target = uniqueVisibleView(root, toggle ? DOUYIN_VIDEO : DOUYIN_SEEK_BAR);
-            if (target == null) return false;
-            try {
-                if (toggle) {
-                    // On this feed the play control reports a successful accessibility click even
-                    // when playback does not change. A single tap in the video surface toggles it.
-                    Rect bounds = new Rect();
-                    target.getBoundsInScreen(bounds);
-                    if (bounds.isEmpty()) return false;
-                    Path tap = new Path();
-                    tap.moveTo(bounds.exactCenterX(), bounds.exactCenterY());
-                    return service.gesture(tap, 60, "Douyin playback toggle");
-                }
-                if (!TextUtils.equals("android.widget.SeekBar", target.getClassName())) return false;
-                int action = key == RIGHT ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                        : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
-                boolean moved = target.performAction(action);
-                if (moved) Log.i(TAG, "Douyin progress " + (key == RIGHT ? "forward" : "backward"));
-                return moved;
-            } finally {
-                target.recycle();
-            }
+            if (!TextUtils.equals(visibleApp, root.getPackageName())) return false;
+            return DOUYIN.equals(visibleApp) ? douyinControl(root, key) : shortDramaControl(root, key);
         } finally {
             root.recycle();
         }
+    }
+
+    private boolean douyinControl(AccessibilityNodeInfo root, int key) {
+        AccessibilityNodeInfo play = uniqueVisibleView(root, DOUYIN_PLAY_CONTROL);
+        if (play == null) return false;
+        CharSequence label = play.getContentDescription();
+        boolean hasPlayer = play.isClickable() && (TextUtils.equals("播放视频，按钮", label)
+                || TextUtils.equals("暂停视频，按钮", label));
+        play.recycle();
+        if (!hasPlayer) return false;
+
+        // The feed play control can accept ACTION_CLICK without actually changing playback.
+        if (key == CENTER) return tapVideo(root, DOUYIN_VIDEO, "Douyin playback toggle");
+        AccessibilityNodeInfo seek = uniqueVisibleView(root, DOUYIN_SEEK_BAR);
+        if (seek == null) return false;
+        try {
+            if (!TextUtils.equals("android.widget.SeekBar", seek.getClassName())) return false;
+            int action = key == RIGHT ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
+            boolean moved = seek.performAction(action);
+            if (moved) Log.i(TAG, "Douyin progress " + (key == RIGHT ? "forward" : "backward"));
+            return moved;
+        } finally {
+            seek.recycle();
+        }
+    }
+
+    private boolean shortDramaControl(AccessibilityNodeInfo root, int key) {
+        // The short-drama player opened by Wukong exposes a custom track and a separate thumb.
+        if (visibleBounds(root, SHORT_DRAMA_PLAYER_MARKER) == null) return false;
+        if (key == CENTER) return tapVideo(root, SHORT_DRAMA_VIDEO, "short-drama playback toggle");
+
+        Rect track = visibleBounds(root, SHORT_DRAMA_TRACK);
+        Rect thumb = visibleBounds(root, SHORT_DRAMA_THUMB);
+        if (track == null || thumb == null || !track.contains(thumb.centerX(), thumb.centerY())) return false;
+        float x = thumb.exactCenterX();
+        float y = thumb.exactCenterY();
+        float step = track.width() * SHORT_DRAMA_SEEK_FRACTION;
+        boolean forward = key == RIGHT;
+        float next = Math.max(track.left, Math.min(track.right - 1, x + (forward ? step : -step)));
+        if (Math.abs(next - x) <= ViewConfiguration.get(service).getScaledTouchSlop()) return false;
+        Path drag = new Path();
+        drag.moveTo(x, y);
+        drag.lineTo(next, y);
+        return service.gesture(drag, 320, "short-drama progress " + (forward ? "forward" : "backward"));
+    }
+
+    private boolean tapVideo(AccessibilityNodeInfo root, String id, String label) {
+        Rect bounds = visibleBounds(root, id);
+        if (bounds == null) return false;
+        Path tap = new Path();
+        tap.moveTo(bounds.exactCenterX(), bounds.exactCenterY());
+        return service.gesture(tap, 60, label);
+    }
+
+    private static Rect visibleBounds(AccessibilityNodeInfo root, String id) {
+        AccessibilityNodeInfo node = uniqueVisibleView(root, id);
+        if (node == null) return null;
+        Rect bounds = new Rect();
+        node.getBoundsInScreen(bounds);
+        node.recycle();
+        return bounds.isEmpty() ? null : bounds;
     }
 
     private static AccessibilityNodeInfo uniqueVisibleView(AccessibilityNodeInfo root, String id) {
