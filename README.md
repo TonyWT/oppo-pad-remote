@@ -47,6 +47,8 @@ Windows PowerShell 使用 `.\gradlew.bat :app:assembleDebug`。如果 Python 的
 
 **ColorOS 上 Shizuku 提示权限受限时**，先查找开发者选项里的「禁用系统优化」。部分系统版本只在英文界面显示为 `Disable system optimization`。测试机开启后可以把系统语言切回中文。这个开关是系统级设置，测试机恢复该开关后，重启 Shizuku 未能重新建立语音通道。平板重启后需要重新启动 Shizuku。 [Shizuku 的 ColorOS 说明](https://shizuku.rikka.app/guide/setup/#coloros-oppo-oneplus) · [英文开关的社区记录](https://github.com/RikkaApps/Shizuku/issues/2149)
 
+Shizuku 13.6.0 起支持在 Android 13 及以上、连接受信任 Wi‑Fi 时尝试免 Root 开机启动。需要先完成 Shizuku 自身的无线调试配对，并设置开机启动。首次配置后应在重启并解锁时验证，Wi‑Fi 连接较慢可能导致启动未完成。方向键、Home 和返回由无障碍服务处理，独立于 Shizuku 的启动情况。 [Shizuku 13.6.0 发布说明](https://github.com/RikkaApps/Shizuku/releases/tag/v13.6.0) · [开机网络时序问题](https://github.com/RikkaApps/Shizuku/issues/2817)
+
 ## 默认键位
 
 | 遥控器按键 | 单击 | 长按或双击 |

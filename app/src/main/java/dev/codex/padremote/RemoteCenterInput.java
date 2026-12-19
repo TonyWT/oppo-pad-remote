@@ -1,7 +1,11 @@
 package dev.codex.padremote;
 
+import android.os.FileObserver;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.util.Log;
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.regex.Matcher;
@@ -35,7 +39,7 @@ final class RemoteCenterInput implements AutoCloseable {
             try {
                 String path = findRemote();
                 if (path != null) watchCenter(path);
-            } catch (IOException error) {
+            } catch (IOException | ErrnoException error) {
                 if (!closed) Log.w(AtvvLink.TAG, "remote center input unavailable", error);
             }
             if (!closed) {
@@ -66,11 +70,22 @@ final class RemoteCenterInput implements AutoCloseable {
         }
     }
 
-    private void watchCenter(String path) throws IOException {
+    private void watchCenter(String path) throws IOException, ErrnoException {
+        File node = new File(path);
+        long inode = Os.stat(path).st_ino;
         Process monitor = launch("-lt", path);
         if (monitor == null) return;
+        // A Bluetooth reconnect can reuse the same path while getevent still holds the old node.
+        FileObserver deviceRemoval = new FileObserver(node.getParentFile(),
+                FileObserver.DELETE | FileObserver.MOVED_FROM) {
+            @Override public void onEvent(int event, String name) {
+                if (node.getName().equals(name)) monitor.destroy();
+            }
+        };
         boolean available = false;
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(monitor.getInputStream()))) {
+            deviceRemoval.startWatching();
+            if (Os.stat(path).st_ino != inode) return;
             // A successful getevent stays open waiting for input. An immediate failure closes its pipe.
             try { Thread.sleep(100); }
             catch (InterruptedException stopped) { return; }
@@ -84,6 +99,7 @@ final class RemoteCenterInput implements AutoCloseable {
                 listener.onCenter(event.group(3).equals("DOWN"), time);
             }
         } finally {
+            deviceRemoval.stopWatching();
             if (available) listener.onAvailable(false);
             release(monitor);
         }
