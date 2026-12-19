@@ -7,7 +7,14 @@
 
 已在 **OPPO Pad 5 Pro（OPD2511，ColorOS 17 / Android 17）** 和 Chromecast Voice Remote（蓝牙 HID `18D1:9450`）上实机验证。其他 OPPO、OnePlus 平板，以及外观相似的第三方遥控器，仍需分别验证。
 
-**[下载 APK（Android ARM64）](https://github.com/TonyWT/oppo-pad-remote/releases/latest/download/oppo-pad-remote-arm64.apk)** · [版本说明与 SHA-256](https://github.com/TonyWT/oppo-pad-remote/releases/latest)
+**[下载 1.10.6 APK（Android ARM64）](https://github.com/TonyWT/oppo-pad-remote/releases/download/v1.10.6/oppo-pad-remote-arm64.apk)** · [1.10.6 版本说明与 SHA-256](https://github.com/TonyWT/oppo-pad-remote/releases/tag/v1.10.6) · [全部版本](https://github.com/TonyWT/oppo-pad-remote/releases)
+
+## 1.10.6 更新
+
+- **黑键唤起小布**。在验收通过的 ColorOS 设备上，解锁后单击黑键并松手，小布自动用平板麦克风收音。按住黑键仍使用遥控器麦克风离线听写，松手只填字。
+- **指针模式重连**。蓝牙重连后自动恢复确认键监听，双击确认键即可切换指针模式。
+- **抖音视频流**。单击确认键播放或暂停，左右键按进度条原生步长快退或快进。
+- **悟空浏览器全屏短剧**。单击确认键播放或暂停，左右键每次回退或前进约 5% 的总进度。本次适配覆盖已验证的全屏短剧播放器。
 
 ## 快速开始
 
@@ -15,7 +22,7 @@
 
 在平板上下载 APK 后打开文件。系统如果询问是否允许当前浏览器或文件管理器安装应用，可为这次安装开启权限。安装完成后打开「平板遥控」，继续下一步。安装包自带离线听写模型，约 260 MB。
 
-GitHub 发布版使用专用签名。如果已经装过不同签名的 APK，Android 会拒绝覆盖。换装发布版需要先卸载旧版，并重新启用无障碍和 Shizuku 等授权。
+GitHub 发布版可从 1.10.2 直接覆盖升级。Android 会拒绝覆盖不同签名的 APK。若从本地测试版换装，需先卸载旧版并重新启用无障碍和 Shizuku 等授权。
 
 <details>
 <summary>从源码构建</summary>
@@ -54,7 +61,7 @@ Shizuku 13.6.0 起支持在 Android 13 及以上、连接受信任 Wi‑Fi 时�
 | 遥控器按键 | 单击 | 长按或双击 |
 | --- | --- | --- |
 | ↑ / ↓ | 分别向下 / 向上滑动 | 长按调亮 / 调暗 |
-| ← / → | 当前前台媒体快退 / 快进约 10 秒 | 长按上一集 / 下一集，取决于播放器 |
+| ← / → | 快退 / 快进。媒体会话约 10 秒，页面播放器按各自步长 | 长按上一集 / 下一集，取决于播放器 |
 | 中间确认 | 提交当前输入，或播放 / 暂停前台媒体 | 长按回车或换行；双击切换指针 |
 | Home | 返回桌面 | 双击打开 ColorOS 全局搜索 |
 | 返回 | 返回 | 长按也执行返回 |
@@ -75,7 +82,7 @@ Shizuku 13.6.0 起支持在 Android 13 及以上、连接受信任 Wi‑Fi 时�
 | --- | --- |
 | Android 安装要求 | Android 11（API 30）及以上，`arm64-v8a` |
 | 黑键听写 | Android 13（API 33）及以上，需要能使用语音通道的遥控器、Shizuku 和可访问的输入框 |
-| 实机验证 | Android 17 / ColorOS 17，OPD2511；基础键位、指针、黑键收音与回填、微信和 ChatGPT 提交 |
+| 实机验证 | Android 17 / ColorOS 17，OPD2511。已验证基础键位、指针重连、小布、黑键离线听写、微信与 ChatGPT 提交、抖音视频流、悟空浏览器全屏短剧 |
 | 启用的系统能力 | 无障碍读取前台编辑控件及执行动作，Shizuku 连接遥控器语音通道与确认键 |
 | 录音处理 | 音频在平板内存中解码和离线识别。应用没有联网或平板麦克风权限，录音不写文件 |
 

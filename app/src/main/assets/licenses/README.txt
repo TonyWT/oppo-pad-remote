@@ -8,4 +8,4 @@ The original checkpoint and conversion names identify the bundled model.
 See sensevoice-FunASR-model-license.txt for the FunASR model license.
 
 Upstream repositories and release-specific notices:
-https://github.com/TonyWT/oppo-pad-remote/blob/v1.10.2/THIRD_PARTY_NOTICES.md
+https://github.com/TonyWT/oppo-pad-remote/blob/v1.10.6/THIRD_PARTY_NOTICES.md
